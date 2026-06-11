@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Alliance Road Survey Pro 6.4 (Alliance India Cloud Sync)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3348;
+    --accent: #3b82f6;
+    --accent2: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --cyan: #06b6d4;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --radius: 10px;
+    --font: 'Inter', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  /* ─── LOGIN ─── */
+  #loginScreen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 24px;
+    background: radial-gradient(ellipse at 50% 0%, #1a2a4a 0%, var(--bg) 70%);
+  }
+  .login-card {
+    width: 100%; max-width: 380px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 36px 28px;
+  }
+  .login-logo { text-align: center; margin-bottom: 28px; }
+  .login-logo .icon { font-size: 42px; display: block; margin-bottom: 8px; }
+  .login-logo h1 { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -0.3px; }
+  .login-logo p { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .login-card label { display: block; font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .login-card .field { margin-bottom: 16px; }
+  .login-card input { width: 100%; padding: 11px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 15px; font-family: var(--font); outline: none; transition: border-color 0.2s; }
+  .login-card input:focus { border-color: var(--accent); }
+  .btn-login { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; margin-top: 4px; }
+  .btn-login:hover { background: #2563eb; }
+  #loginError { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; display: none; }
+
+  /* ─── MAIN APP ─── */
+  #mainApp { display: none; flex-direction: column; height: 100vh; }
+
+  /* ─── HEADER ─── */
+  .app-header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; z-index: 200;
+  }
+  .app-header .left { display: flex; align-items: center; gap: 10px; }
+  .app-header .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); animation: pulse-dot 2s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+  .app-header h2 { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; }
+  .road-badge { font-size: 11px; color: var(--text2); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 2px 8px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gps-pill {
+    font-family: var(--mono); font-size: 10px; padding: 4px 9px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--bg); display: flex; align-items: center; gap: 5px;
+  }
+  .gps-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
+  .gps-dot.good { background: var(--accent2); box-shadow: 0 0 6px #10b981; }
+  .gps-dot.ok { background: var(--warn); }
+  .gps-dot.bad { background: var(--danger); }
+
+  /* ─── NAV TABS ─── */
+  .nav-bar {
+    display: flex; background: var(--surface); border-bottom: 1px solid var(--border);
+    flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
+  }
+  .nav-bar::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    flex: 1; min-width: 70px; padding: 11px 8px; text-align: center; cursor: pointer;
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px;
+    color: var(--text3); border-bottom: 2px solid transparent; white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .nav-tab .tab-icon { display: block; font-size: 18px; margin-bottom: 2px; }
+  .nav-tab:hover { color: var(--text2); background: var(--surface2); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface2); }
+
+  /* ─── PANELS ─── */
+  .panels-wrap { flex: 1; overflow: hidden; position: relative; }
+  .panel { display: none; height: 100%; overflow-y: auto; padding: 14px 14px 80px; }
+  .panel.active { display: block; }
+  .panel::-webkit-scrollbar { width: 4px; }
+  .panel::-webkit-scrollbar-track { background: transparent; }
+  .panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ─── CARDS ─── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .card-title { font-size: 11px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+
+  /* ─── STATUS BAR ─── */
+  .status-bar {
+    display: flex; align-items: center; gap: 8px; padding: 10px 13px;
+    border-radius: var(--radius); margin-bottom: 12px; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--border); background: var(--surface2);
+    transition: all 0.3s;
+  }
+  .status-bar.standby { border-color: var(--border); }
+  .status-bar.tracking { border-color: var(--accent2); background: rgba(16,185,129,0.08); color: var(--accent2); }
+  .status-bar.error { border-color: var(--danger); background: rgba(239,68,68,0.08); color: var(--danger); }
+  .status-bar.warn { border-color: var(--warn); background: rgba(245,158,11,0.08); color: var(--warn); }
+  .status-icon { font-size: 16px; flex-shrink: 0; }
+
+  /* ─── METRICS ROW ─── */
+  .metrics-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
+  .metric-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 8px; text-align: center; }
+  .metric-val { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text); display: block; }
+  .metric-lbl { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; display: block; }
+
+  /* ─── ACCURACY METER ─── */
+  .accuracy-bar-wrap { margin-bottom: 12px; }
+  .accuracy-bar-track { height: 5px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .accuracy-bar-fill { height: 100%; width: 0%; border-radius: 3px; transition: width 0.5s, background 0.5s; background: var(--accent2); }
+
+  /* ─── BUTTONS ─── */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: var(--font); }
+  .btn + .btn { margin-top: 8px; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #2563eb; }
+  .btn-stop { background: var(--danger); color: #fff; }
+  .btn-stop:hover:not(:disabled) { background: #dc2626; }
+  .btn-success { background: var(--accent2); color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #059669; }
+  .btn-warn { background: var(--warn); color: #000; }
+  .btn-warn:hover:not(:disabled) { background: #d97706; }
+  .btn-cyan { background: var(--cyan); color: #000; }
+  .btn-cyan:hover:not(:disabled) { background: #0891b2; color:#fff; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: var(--border); }
+  .btn-sm { padding: 8px 12px; font-size: 12px; width: auto; }
+
+  /* ─── INPUTS ─── */
+  .form-field { margin-bottom: 12px; }
+  .form-field label { display: block; font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+  .form-field input, .form-field select, .form-field textarea {
+    width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 14px; font-family: var(--font); outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: var(--accent); }
+  .form-field select option { background: var(--surface); }
+  .form-field textarea { resize: vertical; min-height: 70px; }
+  input[type="file"] { display: none; }
+
+  /* ─── MAP ─── */
+  #mapPanel1 { height: 42vh; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); margin-bottom: 12px; }
+
+  /* ─── ROAD CORRECTION & LOGS ─── */
+  .correction-controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .point-log { max-height: 200px; overflow-y: auto; }
+  .point-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-bottom: 1px solid var(--border); font-size: 12px; font-family: var(--mono);
+  }
+  .point-row:last-child { border-bottom: none; }
+  .point-row .pt-num { color: var(--text3); min-width: 30px; }
+  .point-row .pt-coord { flex: 1; color: var(--text2); }
+  .point-row .pt-type { font-size: 9px; padding: 2px 5px; border-radius: 4px; text-transform: uppercase; }
+  .pt-type.route { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .pt-type.manual { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .pt-type.photo { background: rgba(245,158,11,0.15); color: var(--warn); }
+
+  /* ─── PHOTO FILE BTN ─── */
+  .photo-label {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 12px; border-radius: 8px; background: var(--warn); color: #000;
+    font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font);
+    transition: background 0.2s;
+  }
+  .photo-label:hover { background: #d97706; }
+
+  /* ─── NOTIFICATIONS ─── */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 20px; border-radius: 30px; font-size: 13px; font-weight: 500;
+    z-index: 9999; white-space: nowrap; transition: transform 0.3s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  .leaflet-container { background: #12151e; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="icon">🛣️</span>
+      <h1>Alliance Survey Pro</h1>
+      <p>Alliance India Highway Mapping Engine v6.4</p>
+    </div>
+    <div class="field">
+      <label>Login ID</label>
+      <input type="text" id="username" value="alliance" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="password" value="123" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')processLogin()">
+    </div>
+    <button class="btn-login" onclick="processLogin()">Sign In →</button>
+    <p id="loginError">⚠ Invalid credentials. Try again.</p>
+  </div>
+</div>
+
+<div id="mainApp">
+
+  <div class="app-header">
+    <div class="left">
+      <div class="logo-dot" id="trackingDot"></div>
+      <h2>Alliance Survey</h2>
+      <div class="road-badge" id="headerRoadName">No road set</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="font-size:10px; color:var(--text3);" id="cloudMetaTag">Offline Target Account</span>
+      <div class="gps-pill"><div class="gps-dot" id="gpsDot"></div><span id="gpsAccText">N/A</span></div>
+    </div>
+  </div>
+
+  <div class="nav-bar">
+    <div class="nav-tab active" onclick="switchPanel(1)"><span class="tab-icon">📡</span>Survey</div>
+    <div class="nav-tab" onclick="switchPanel(2)"><span class="tab-icon">🗂️</span>Road Info</div>
+    <div class="nav-tab" onclick="switchPanel(3)"><span class="tab-icon">✏️</span>Correct</div>
+    <div class="nav-tab" onclick="switchPanel(4)"><span class="tab-icon">⬇️</span>Export</div>
+  </div>
+
+  <div class="panels-wrap">
+
+    <div id="panel1" class="panel active">
+
+      <div class="card" style="background: linear-gradient(135deg, #111827, #1f2937); border: 1px solid #10b981;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="card-title" style="color: #10b981; font-weight:800; margin-bottom:0;">☁️ Alliance India Drive Sync</span>
+          <span style="font-size:10px; color:var(--warn);">allianceindia.bdn@gmail.com</span>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <button class="btn btn-success" style="padding: 8px; font-size:12px;" onclick="uploadBackupToAllianceDrive()">⬆️ Upload To Drive</button>
+          <button class="btn btn-cyan" style="padding: 8px; font-size:12px; color:#fff;" onclick="triggerAllianceDriveFetch()">📥 Fetch From Drive</button>
+        </div>
+        <input type="file" id="allianceDriveHook" accept=".json" style="display:none;" onchange="executeAllianceDriveSync(event)">
+      </div>
+
+      <div class="status-bar standby" id="statusBar">
+        <span class="status-icon">🔵</span>
+        <span id="statusText">Standby — Press Start to begin tracking</span>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric-box">
+          <span class="metric-val" id="metPts">0</span>
+          <span class="metric-lbl">Points</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-val" id="metDist">0.00</span>
+          <span class="metric-lbl">km</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-val" id="metAcc">—</span>
+          <span class="metric-lbl">Acc (m)</span>
+        </div>
+      </div>
+
+      <div class="card accuracy-bar-wrap" style="padding:10px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="card-title" style="margin-bottom:0;">GPS Signal Quality</span>
+          <span id="accLabel" style="font-size:11px;color:var(--text3);">Waiting…</span>
+        </div>
+        <div class="accuracy-bar-track">
+          <div class="accuracy-bar-fill" id="accBar"></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+        <span class="card-title" style="margin-bottom:0;">🗺️ Map Style:</span>
+        <select id="mapStyleSelect" onchange="changeMapTiles(this.value)" style="width: auto; padding: 4px 8px; font-size: 12px; background: var(--bg); border: 1px solid var(--border); color: #fff; border-radius: 6px;">
+          <option value="satellite">Satellite Hybrid</option>
+          <option value="street">Standard Street Map</option>
+        </select>
+      </div>
+
+      <div id="mapPanel1"></div>
+
+      <div class="card">
+        <div class="card-title">🎮 Tracking Controls</div>
+        <button class="btn btn-primary" id="startBtn" onclick="startTracking()">▶ Start GPS Tracking</button>
+        <button class="btn btn-stop" id="stopBtn" onclick="stopTracking()" disabled>⏹ Stop Tracking</button>
+        <button class="btn btn-cyan" onclick="centerMap()" style="margin-top:8px;">🎯 Re-center Map</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📷 Photo Capture (GPS Watermark)</div>
+        <label class="photo-label">
+          <input type="file" accept="image/*" capture="environment" id="cameraInput" onchange="capturePhoto()">
+          📷 Take Photo with GPS Stamp
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📍 Add Landmark / Point</div>
+        <div class="form-field">
+          <label>Point Type</label>
+          <select id="pointType">
+            <option value="Landmark">Landmark</option>
+            <option value="Culvert">Culvert</option>
+            <option value="Bridge">Bridge</option>
+            <option value="Intersection">Intersection</option>
+            <option value="Damage">Road Damage</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Remarks</label>
+          <input type="text" id="pointRemarks" placeholder="Describe this point…">
+        </div>
+        <button class="btn btn-warn" onclick="addManualPoint()">📍 Add Point &amp; Link To Centerline</button>
+      </div>
+    </div>
+
+    <div id="panel2" class="panel">
+      <div class="card">
+        <div class="card-title">🗺️ Road Identity</div>
+        <div class="form-field">
+          <label>Road Name / ID *</label>
+          <input type="text" id="attrRoadName" placeholder="e.g. Burdwan–AHT Road" oninput="syncRoadName()">
+        </div>
+        <div class="form-field">
+          <label>Road Code</label>
+          <input type="text" id="attrRoadCode" placeholder="e.g. WB-SH-02" oninput="saveRoadAttributesMetadata()">
+        </div>
+        <div class="form-field">
+          <label>Road Type</label>
+          <select id="attrRoadType" onchange="saveRoadAttributesMetadata()">
+            <option>State Highway</option>
+            <option>District Road</option>
+            <option>Rural Road (PMGSY)</option>
+            <option>Urban Road</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📐 Structural Dimensions</div>
+        <div class="form-field">
+          <label>Carriageway Width / Surface Type</label>
+          <input type="text" id="attrCarriageway" placeholder="e.g. 3.75 m Bituminous" oninput="saveRoadAttributesMetadata()">
+        </div>
+        <div class="form-field">
+          <label>Roadway Total Width (m)</label>
+          <input type="number" id="attrRoadwayWidth" placeholder="e.g. 7.5" oninput="saveRoadAttributesMetadata()">
+        </div>
+        <div class="form-field">
+          <label>Road Length (km)</label>
+          <input type="number" id="attrRoadLength" placeholder="e.g. 4.25" step="0.01" oninput="saveRoadAttributesMetadata()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📝 Condition & Remarks</div>
+        <div class="form-field">
+          <label>General Remarks</label>
+          <textarea id="attrRemarks" placeholder="Structural features, drainage, hazards…" oninput="saveRoadAttributesMetadata()"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel3" class="panel">
+      <div class="card">
+        <div class="card-title">✏️ Alignment Correction</div>
+        <p style="font-size:12px;color:var(--text2);margin-bottom:10px;">
+          পয়েন্ট বা অ্যালাইনমেন্ট ড্র্যাগ করে পিসিতে ঠিক করুন।
+        </p>
+        <div class="correction-controls">
+          <button class="btn btn-ghost btn-sm" onclick="activateLineCorrection()">🔄 Load Draggable Points</button>
+          <button class="btn btn-ghost btn-sm" onclick="deleteLastPoint()">🗑️ Delete Last</button>
+        </div>
+        <div id="correctionStatus" style="font-size:12px;color:var(--accent2);margin-bottom:8px;"></div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div id="mapPanel4" style="height:40vh;"></div>
+      </div>
+    </div>
+
+    <div id="panel4" class="panel">
+      <div class="card">
+        <div class="card-title">📊 Survey Summary</div>
+        <div class="metrics-row">
+          <div class="metric-box"><span class="metric-val" id="expPts">0</span><span class="metric-lbl">Points</span></div>
+          <div class="metric-box"><span class="metric-val" id="expDist">0.00</span><span class="metric-lbl">km</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">⬇️ Export Data</div>
+        <button class="btn btn-success" onclick="exportKML()" style="margin-bottom:8px;">🗺️ Export KML (Google Earth)</button>
+        <button class="btn btn-primary" onclick="exportAllPointsCSV()">📍 Points CSV</button>
+      </div>
+      <div class="card">
+        <div class="card-title">🔁 Session</div>
+        <button class="btn btn-ghost" onclick="clearSession()">🗑️ Reset Session</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let currentUser = "";
+let map1 = null, map4 = null;
+let polyline1 = null, polyline4 = null;
+let posMarker1 = null, accCircle1 = null;
+let watchId = null, wakeLock = null;
+let surveyData = [];
+let pointCounter = 1;
+let photoCount = 0;
+let totalDistance = 0;
+let correctionMarkers = [];
+let isTracking = false;
+let latestPosition = null;
+
+let esriSatellite1 = null, labelsLayer1 = null, streetLayer1 = null;
+let esriSatellite4 = null, streetLayer4 = null;
+let surveyMarkersLayer1 = null;
+
+// ══════════════════════════════════════════════
+//  ALLIANCE CLOUD SYNC CONTROLLER
+// ══════════════════════════════════════════════
+function uploadBackupToAllianceDrive() {
+  if (!surveyData.length) { toast("⚠ No field data captured to upload!"); return; }
+  const rName = document.getElementById("attrRoadName").value.trim() || "Road";
+  
+  const payload = {
+    targetAccount: "allianceindia.bdn@gmail.com",
+    surveyData: surveyData,
+    pointCounter: pointCounter,
+    photoCount: photoCount,
+    totalDistance: totalDistance,
+    metadata: localStorage.getItem("alliance_roadMetadata")
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
+  const url = URL.createObjectURL(blob);
+  
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ALLIANCE_DRIVE_${rName.replace(/\s+/g, '_')}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast("⬆️ Uploaded Package Ready for Google Drive Sync!");
+}
+
+function triggerAllianceDriveFetch() {
+  document.getElementById("allianceDriveHook").click();
+}
+
+function executeAllianceDriveSync(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const parsedData = JSON.parse(e.target.result);
+      if (parsedData.surveyData) {
+        surveyData = parsedData.surveyData;
+        pointCounter = parsedData.pointCounter || 1;
+        photoCount = parsedData.photoCount || 0;
+        totalDistance = parsedData.totalDistance || 0;
+        
+        if(parsedData.metadata) {
+          localStorage.setItem("alliance_roadMetadata", parsedData.metadata);
+          restoreRoadAttributesMetadata();
+        }
+        
+        backupToStorage();
+        plotRestoredDataOnMap();
+        document.getElementById("cloudMetaTag").textContent = "Connected: allianceindia.bdn@gmail.com";
+        toast(`📥 Synced successfully with Company Drive account!`);
+      }
+    } catch(err) {
+      alert("Error linking with selected Drive file data.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function backupToStorage() {
+  localStorage.setItem("alliance_surveyData", JSON.stringify(surveyData));
+  localStorage.setItem("alliance_pointCounter", pointCounter.toString());
+  localStorage.setItem("alliance_photoCount", photoCount.toString());
+  localStorage.setItem("alliance_totalDistance", totalDistance.toString());
+}
+
+function restoreFromStorage() {
+  try {
+    if (localStorage.getItem("alliance_surveyData")) {
+      surveyData = JSON.parse(localStorage.getItem("alliance_surveyData"));
+      pointCounter = parseInt(localStorage.getItem("alliance_pointCounter") || "1");
+      photoCount = parseInt(localStorage.getItem("alliance_photoCount") || "0");
+      totalDistance = parseFloat(localStorage.getItem("alliance_totalDistance") || "0");
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+function saveRoadAttributesMetadata() {
+  const metadata = {
+    name: document.getElementById("attrRoadName").value,
+    code: document.getElementById("attrRoadCode").value,
+    type: document.getElementById("attrRoadType").value,
+    carriageway: document.getElementById("attrCarriageway").value,
+    roadwayWidth: document.getElementById("attrRoadwayWidth").value,
+    roadLength: document.getElementById("attrRoadLength").value,
+    embankment: "", condition: "", remarks: document.getElementById("attrRemarks").value
+  };
+  localStorage.setItem("alliance_roadMetadata", JSON.stringify(metadata));
+}
+
+function restoreRoadAttributesMetadata() {
+  const stored = localStorage.getItem("alliance_roadMetadata");
+  if (!stored) return;
+  try {
+    const m = JSON.parse(stored);
+    document.getElementById("attrRoadName").value = m.name || "";
+    document.getElementById("attrRoadCode").value = m.code || "";
+    document.getElementById("attrRoadType").value = m.type || "State Highway";
+    document.getElementById("attrCarriageway").value = m.carriageway || "";
+    document.getElementById("attrRoadwayWidth").value = m.roadwayWidth || "";
+    document.getElementById("attrRoadLength").value = m.roadLength || "";
+    document.getElementById("attrRemarks").value = m.remarks || "";
+    syncRoadName();
+  } catch(e) {}
+}
+
+function processLogin() {
+  const u = document.getElementById("username").value.trim();
+  const p = document.getElementById("password").value;
+  if (u === "alliance" && p === "123") {
+    currentUser = u;
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("mainApp").style.display = "flex";
+    document.getElementById("mainApp").style.flexDirection = "column";
+    initMaps();
+    startPassiveGPS();
+    
+    restoreRoadAttributesMetadata();
+    if (restoreFromStorage()) {
+      plotRestoredDataOnMap();
+    }
+  } else {
+    document.getElementById("loginError").style.display = "block";
+  }
+}
+
+function plotRestoredDataOnMap() {
+  if (!surveyData.length) return;
+  document.getElementById('metPts').textContent = surveyData.length;
+  document.getElementById('metDist').textContent = totalDistance.toFixed(2);
+
+  const lls = [];
+  surveyMarkersLayer1.clearLayers();
+
+  surveyData.forEach(r => {
+    const latLng = [parseFloat(r.lat), parseFloat(r.lng)];
+    lls.push(latLng);
+
+    if (r.type === "Route Point") {
+      L.circleMarker(latLng, { radius: 2.5, fillColor: '#3b82f6', color: '#000', weight: 0.5, fillOpacity: 0.7, interactive: false }).addTo(map1);
+    } else {
+      const colors = { Landmark:'#10b981', Culvert:'#06b6d4', Bridge:'#6366f1', Intersection:'#f59e0b', Damage:'#ef4444', Other:'#94a3b8' };
+      const col = colors[r.type.replace(" (Manual)", "")] || '#ef4444';
+
+      L.circleMarker(latLng, { radius: 8, fillColor: col, color: '#fff', weight: 2, fillOpacity: 1 })
+        .addTo(surveyMarkersLayer1)
+        .bindPopup(`<b>${r.type} #${r.point}</b><br>${r.remarks}`);
+    }
+  });
+
+  polyline1.setLatLngs(lls);
+  polyline4.setLatLngs(lls);
+  const bounds = polyline1.getBounds();
+  if (bounds.isValid()) map1.fitBounds(bounds, { padding: [30, 30] });
+}
+
+function changeMapTiles(styleType) {
+  if (styleType === "street") {
+    if (map1.hasLayer(esriSatellite1)) map1.removeLayer(esriSatellite1);
+    if (map1.hasLayer(labelsLayer1)) map1.removeLayer(labelsLayer1);
+    streetLayer1.addTo(map1);
+  } else {
+    if (map1.hasLayer(streetLayer1)) map1.removeLayer(streetLayer1);
+    esriSatellite1.addTo(map1);
+    labelsLayer1.addTo(map1);
+  }
+}
+
+function switchPanel(n) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel' + n).classList.add('active');
+  document.querySelectorAll('.nav-tab')[n-1].classList.add('active');
+  if (n === 1 && map1) setTimeout(() => map1.invalidateSize(), 150);
+  if (n === 3 && map4) setTimeout(() => map4.invalidateSize(), 150);
+}
+
+function initMaps() {
+  esriSatellite1 = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20 });
+  labelsLayer1 = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', { maxZoom: 20 });
+  streetLayer1 = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+
+  esriSatellite4 = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20 });
+
+  map1 = L.map('mapPanel1').setView([23.235, 87.859], 15);
+  esriSatellite1.addTo(map1);
+  labelsLayer1.addTo(map1);
+
+  polyline1 = L.polyline([], { color: '#3b82f6', weight: 5 }).addTo(map1);
+  surveyMarkersLayer1 = L.layerGroup().addTo(map1);
+
+  posMarker1 = L.circleMarker([23.235, 87.859], { radius: 8, fillColor: "#3b82f6", color: "#fff" }).addTo(map1);
+  accCircle1 = L.circle([23.235, 87.859], { radius: 0 }).addTo(map1);
+
+  map4 = L.map('mapPanel4', { zoomControl: false }).setView([23.235, 87.859], 15);
+  esriSatellite4.addTo(map4);
+  polyline4 = L.polyline([], { color: '#3b82f6', weight: 5 }).addTo(map4);
+}
+
+function startPassiveGPS() {
+  navigator.geolocation.watchPosition(pos => {
+    latestPosition = pos;
+    posMarker1.setLatLng([pos.coords.latitude, pos.coords.longitude]);
+    accCircle1.setLatLng([pos.coords.latitude, pos.coords.longitude]).setRadius(pos.coords.accuracy);
+  }, () => {}, { enableHighAccuracy: true });
+}
+
+async function startTracking() {
+  const roadName = document.getElementById("attrRoadName").value.trim();
+  if (!roadName) { toast("⚠ Set Road Name first"); switchPanel(2); return; }
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled = false;
+  isTracking = true;
+  watchId = navigator.geolocation.watchPosition(handleGPSUpdate, () => {}, { enableHighAccuracy: true });
+}
+
+function stopTracking() {
+  navigator.geolocation.clearWatch(watchId);
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  isTracking = false;
+  backupToStorage();
+}
+
+function handleGPSUpdate(position) {
+  const lat = position.coords.latitude;
+  const lng = position.coords.longitude;
+  if (surveyData.length > 0) {
+    const last = surveyData[surveyData.length - 1];
+    const d = haversine(parseFloat(last.lat), parseFloat(last.lng), lat, lng);
+    if (d < 3) return;
+    totalDistance += d / 1000;
+  }
+  const latLng = [lat, lng];
+  polyline1.addLatLng(latLng);
+  polyline4.addLatLng(latLng);
+
+  surveyData.push({
+    point: pointCounter++, lat: lat.toFixed(7), lng: lng.toFixed(7),
+    accuracy: position.coords.accuracy.toFixed(1), type: "Route Point", remarks: "Auto Path"
+  });
+  document.getElementById('metPts').textContent = surveyData.length;
+  document.getElementById('metDist').textContent = totalDistance.toFixed(2);
+  backupToStorage();
+}
+
+function addManualPoint() {
+  const remark = document.getElementById("pointRemarks").value.trim() || "Marked Point";
+  const ptype = document.getElementById("pointType").value;
+  if (!latestPosition) return;
+
+  const lat = latestPosition.coords.latitude;
+  const lng = latestPosition.coords.longitude;
+  const latLng = [lat, lng];
+
+  if (surveyData.length > 0) {
+    totalDistance += haversine(parseFloat(surveyData[surveyData.length-1].lat), parseFloat(surveyData[surveyData.length-1].lng), lat, lng) / 1000;
+  }
+
+  polyline1.addLatLng(latLng);
+  polyline4.addLatLng(latLng);
+
+  surveyData.push({
+    point: pointCounter++, lat: lat.toFixed(7), lng: lng.toFixed(7),
+    accuracy: latestPosition.coords.accuracy.toFixed(1), type: ptype + " (Manual)", remarks: remark
+  });
+
+  document.getElementById('pointRemarks').value = "";
+  plotRestoredDataOnMap();
+  backupToStorage();
+}
+
+function activateLineCorrection() {
+  if (!surveyData.length) return;
+  correctionMarkers.forEach(m => map4.removeLayer(m));
+  correctionMarkers = [];
+  surveyData.forEach((node, idx) => {
+    const m = L.marker([parseFloat(node.lat), parseFloat(node.lng)], { draggable: true }).addTo(map4);
+    m.on('dragend', () => {
+      const ll = m.getLatLng();
+      surveyData[idx].lat = ll.lat.toFixed(7);
+      surveyData[idx].lng = ll.lng.toFixed(7);
+      refreshPolylines();
+      backupToStorage();
+    });
+    correctionMarkers.push(m);
+  });
+}
+
+function deleteLastPoint() {
+  surveyData.pop();
+  refreshPolylines();
+  backupToStorage();
+  plotRestoredDataOnMap();
+}
+
+function refreshPolylines() {
+  const lls = surveyData.map(n => [parseFloat(n.lat), parseFloat(n.lng)]);
+  polyline1.setLatLngs(lls);
+  polyline4.setLatLngs(lls);
+}
+
+function syncRoadName() {
+  document.getElementById("headerRoadName").textContent = document.getElementById("attrRoadName").value || "No road set";
+  saveRoadAttributesMetadata();
+}
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000, dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function exportKML() {
+  const rName = document.getElementById("attrRoadName").value || "Road";
+  let coords = "", marks = "";
+  surveyData.forEach(r => {
+    coords += `${r.lng},${r.lat},0\n`;
+    if (r.type !== "Route Point") {
+      marks += `<Placemark><name>Pt${r.point} [${r.type}]</name><description>${r.remarks}</description><Point><coordinates>${r.lng},${r.lat},0</coordinates></Point></Placemark>`;
+    }
+  });
+  const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${rName}</name><Placemark><name>Centreline</name><LineString><coordinates>${coords}</coordinates></LineString></Placemark>${marks}</Document></kml>`;
+  const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `KML_${rName}.kml`; a.click();
+}
+function exportAllPointsCSV() {
+  const rName = document.getElementById("attrRoadName").value || "Road";
+  let csv = "Point,Latitude,Longitude,Accuracy,Type,Remarks\n";
+  surveyData.forEach(r => { csv += `${r.point},${r.lat},${r.lng},${r.accuracy},${r.type},"${r.remarks}"\n`; });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = `Points_${rName}.csv`; a.click();
+}
+function clearSession() {
+  localStorage.clear(); location.reload();
+}
+</script>
+</body>
+</html>
